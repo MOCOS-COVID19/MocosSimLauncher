@@ -66,7 +66,12 @@ end
 
 const _LAUNCH_SETUP_LOCK = ReentrantLock()
 
-function launch(args::AbstractVector{T} where T<:AbstractString)
+"""Run the configured trajectories and deliver each completed state to `extra_outputs`.
+
+Each additional `Output` follows the same lifecycle as the CLI outputs.
+Create a separate output instance for each launch.
+"""
+function launch(args::AbstractVector{<:AbstractString}; extra_outputs::AbstractVector{<:Output}=Output[])
   @info "Stated" nthreads()
   if nthreads() == 1
     @warn "using single thread, set more threads by passing --threads agrument to julia or setting JULIA_NUM_THREADS environment variable"
@@ -133,6 +138,7 @@ function launch(args::AbstractVector{T} where T<:AbstractString)
   callbacks = [DetectionCallback(num_individuals, max_num_infected, time_limit) for _ in 1:nthreads()]
   contexts = [TrajectoryContext() for _ in 1:nthreads()]
   outputs = make_outputs(cmd_args, num_trajectories)
+  append!(outputs, extra_outputs)
 
   for o in outputs
     beforetrajectories(o, params)

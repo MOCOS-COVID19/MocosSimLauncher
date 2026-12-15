@@ -390,6 +390,17 @@ end
   end
 end
 
+struct InfectionCountOutput <: Launcher.Output
+  records::Vector{Tuple{Int,Int}}
+end
+
+function Launcher.pushtrajectory!(output::InfectionCountOutput, trajectory_id::Integer,
+                                 lock::Base.AbstractLock, state::MocosSim.SimState,
+                                 params::MocosSim.SimParams, callback::Launcher.DetectionCallback)
+  push!(output.records, (trajectory_id, length(state.forest.infections)))
+  nothing
+end
+
 @testset "single-trajectory launch and output round trips" begin
   mktempdir() do directory
     population_path = write_test_population(joinpath(directory, "population.jld2"))
@@ -400,11 +411,14 @@ end
       TOML.print(io, minimal_config(population_path))
     end
 
+    infection_counts = InfectionCountOutput(Tuple{Int,Int}[])
     Launcher.launch([
       config_path,
       "--output-summary", summary_path,
       "--output-daily", daily_path,
-    ])
+    ]; extra_outputs=[infection_counts])
+    trajectory_id, infection_count = only(infection_counts.records)
+    @test trajectory_id == 1 && infection_count >= 1
 
     jldopen(summary_path, "r") do file
       @test length(file["num_infections"]) == 1
