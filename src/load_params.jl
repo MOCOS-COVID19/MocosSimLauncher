@@ -70,6 +70,13 @@ end
 const _JLD2_LOAD_LOCK = ReentrantLock()
 
 function read_params(config, rng::AbstractRNG)
+  initial = config["initial_conditions"]
+  progression_params = MocosSim.make_progression_params(
+    Float64(get(initial, "hospitalization_ratio", 1.0)),
+    Float64(get(initial, "hospitalization_multiplier", 1.0)),
+    Float64(get(initial, "death_multiplier", 1.0));
+    hospitalization_multiplier_by_age=get(initial, "hospitalization_multiplier_by_age", Dict()))
+
   population_path = config["population_path"] # <= JSON
   population_path::AbstractString # checks if it was indeed a string
   individuals_df = lock(_JLD2_LOAD_LOCK) do
@@ -77,11 +84,6 @@ function read_params(config, rng::AbstractRNG)
   end
 
   effectiveness_table = Float64[0.0 0.0 0.0 0.0]
-
-  hospitalization_ratio = get(config["initial_conditions"], "hospitalization_ratio", 1.0) |> Float64
-  hospitalization_multiplier = get(config["initial_conditions"], "hospitalization_multiplier", 1.0) |> Float64
-  death_multiplier = get(config["initial_conditions"], "death_multiplier", 1.0) |> Float64
-  progression_params = MocosSim.make_progression_params(hospitalization_ratio, hospitalization_multiplier, death_multiplier)
 
   infection_modulation = get(config, "infection_modulation", nothing) |> create_modulation
   mild_detection_modulation = get(config, "mild_detection_modulation", nothing) |> create_modulation

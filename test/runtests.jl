@@ -6,6 +6,7 @@ using Test
 using TOML
 
 import MocosSim
+import JSON
 
 const Launcher = MocosSimLauncher
 
@@ -54,6 +55,29 @@ function minimal_config(population_path::AbstractString)
       ),
     )],
   )
+end
+
+@testset "Age-specific hospitalization in JSON and TOML" begin
+  mktempdir() do directory
+    cfg = minimal_config(write_test_population(joinpath(directory, "population.jld2")))
+    cfg["initial_conditions"]["hospitalization_multiplier"] = 1.2
+    cfg["initial_conditions"]["death_multiplier"] = 0.9
+    read_severity(config) = Launcher.read_params(config, MersenneTwister(7)).progression_params.dist_severity_by_age
+    baseline = read_severity(cfg)
+    cfg["initial_conditions"]["hospitalization_multiplier_by_age"] = Dict("00_14"=>0, "35_59"=>0.5)
+    expected = MocosSim.make_progression_params(1.0, 0.6, 0.9).dist_severity_by_age
+    for config in (JSON.parse(JSON.json(cfg)), TOML.parse(sprint(TOML.print, cfg)))
+      dist = read_severity(config)
+      for sex in 1:2
+        @test dist[15, sex].nonalias_probs == [0, 2, 0, 0]
+        @test dist[16, sex].nonalias_probs == baseline[16, sex].nonalias_probs
+        @test dist[36, sex].nonalias_probs == expected[36, sex].nonalias_probs
+        @test dist[61, sex].nonalias_probs == baseline[61, sex].nonalias_probs
+      end
+    end
+    cfg["initial_conditions"]["hospitalization_multiplier_by_age"] = Dict("35_60"=>1)
+    @test_throws ArgumentError read_severity(cfg)
+  end
 end
 
 @testset "callback reset" begin
